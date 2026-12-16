@@ -8,35 +8,69 @@ PC installed with SCILAB.
 
 # PROGRAM:
 ~~~scilab
-clc;
-clear;
-close;
+# Speech Recognition using Google Colab
 
-// Sampling frequency
-Fs = 8000;
+!pip install SpeechRecognition
 
-// Record speech for 5 seconds
-disp("Speak now...");
-x = rec(5, Fs);
-disp("Recording Completed");
+import speech_recognition as sr
+from IPython.display import display, Javascript
+from google.colab import output
+from base64 import b64decode
+import io
+import wave
 
-// Plot speech signal
-t = (0:length(x)-1)/Fs;
-plot(t, x);
-xlabel("Time (seconds)");
-ylabel("Amplitude");
-title("Recorded Speech Signal");
+# Record audio using microphone
+display(Javascript("""
+async function recordAudio() {
+    const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    const recorder = new MediaRecorder(stream);
+    let chunks = [];
+    recorder.ondataavailable = e => chunks.push(e.data);
+    recorder.start();
+    await new Promise(resolve => setTimeout(resolve, 5000));
+    recorder.stop();
+    await new Promise(resolve => recorder.onstop = resolve);
+    stream.getTracks().forEach(track => track.stop());
+    const blob = new Blob(chunks, {type:'audio/webm'});
+    const buffer = await blob.arrayBuffer();
+    const bytes = new Uint8Array(buffer);
+    let binary = '';
+    bytes.forEach(b => binary += String.fromCharCode(b));
+    return btoa(binary);
+}
+"""))
 
-// Play the recorded speech
-playsnd(x, Fs);
+audio_data = output.eval_js('recordAudio()')
 
-// Simple verification
-disp("Speech signal recorded and played successfully.");
+# Save recorded audio
+audio_bytes = b64decode(audio_data)
+
+with open("speech.webm", "wb") as f:
+    f.write(audio_bytes)
+
+# Convert and recognize speech
+!ffmpeg -y -i speech.webm -ar 16000 -ac 1 speech.wav
+
+recognizer = sr.Recognizer()
+
+with sr.AudioFile("speech.wav") as source:
+    audio = recognizer.record(source)
+
+try:
+    text = recognizer.recognize_google(audio)
+    print("Recognized Speech:", text)
+
+except sr.UnknownValueError:
+    print("Speech not understood")
+
+except sr.RequestError:
+    print("Could not connect to recognition service")
 ~~~
 
 # OUTPUT:
 
-<img width="2720" height="1530" alt="image" src="https://github.com/user-attachments/assets/f4aac1a7-10b4-4570-8adf-7e30ca2ec5da" />
+<img width="1026" height="267" alt="image" src="https://github.com/user-attachments/assets/a9894cc3-783a-4626-9c6d-a11383e074a7" />
+
 
 
 RESULT:
